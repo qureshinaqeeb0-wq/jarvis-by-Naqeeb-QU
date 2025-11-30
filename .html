@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS by Naqeeb</title>
+<style>
+body {margin:0;background:black;color:#00eaff;font-family:'Trebuchet MS',sans-serif;text-align:center;overflow:hidden;}
+#ui {position:relative;margin:50px auto;border:2px solid #00eaff;padding:30px;border-radius:20px;width:90%;animation:glow 2s infinite alternate;box-shadow:0 0 20px #00eaff;backdrop-filter:blur(5px);}
+@keyframes glow {from {box-shadow:0 0 10px #00eaff;} to {box-shadow:0 0 40px #00eaff;}}
+input {padding:10px;width:70%;border-radius:10px;border:none;outline:none;background:#022;color:#00eaff;font-size:18px;margin-top:10px;}
+button {padding:10px 20px;margin-left:10px;background:#00eaff;border:none;border-radius:10px;font-size:18px;cursor:pointer;transition:0.3s;}
+button:hover {background:#00ffff;color:black;}
+#response {margin-top:25px;font-size:20px;min-height:40px;}
+#aiFace {position:absolute;top:-50px;right:-50px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#00ffff,#000);animation:rotate 10s linear infinite;border:2px solid #00eaff;}
+@keyframes rotate {from {transform: rotate(0deg);} to {transform: rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<h1>JARVIS by Naqeeb</h1>
+
+<div id="ui">
+  <div id="aiFace"></div>
+  <p id="startupText">Loading systems... Please wait...</p>
+  <input id="userInput" placeholder="Type your question here...">
+  <button onclick="processInput()">Send</button>
+  <div id="response"></div>
+</div>
+
+<script>
+// --- Voice Function (Male Voice) ---
+function speak(text){
+    document.getElementById("response").innerText = text;
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.pitch = 1;
+    utter.rate = 1;
+    utter.volume = 1;
+    utter.voice = speechSynthesis.getVoices().find(v=>v.name.toLowerCase().includes("male")) 
+                   || speechSynthesis.getVoices()[0];
+    speechSynthesis.speak(utter);
+}
+
+// --- Knowledge & Commands Database ---
+const INDIA_KNOWLEDGE = {
+
+  // ------- States & Capitals -------
+  "andhra pradesh":"Capital: Amaravati. Famous for Tirupati temple, Kuchipudi dance.",
+  "arunachal pradesh":"Capital: Itanagar. Known for Tawang Monastery.",
+  "assam":"Capital: Dispur. Famous for tea gardens.",
+  "bihar":"Capital: Patna. Known for Nalanda University.",
+  "goa":"Capital: Panaji. Beaches & tourism.",
+  "gujarat":"Capital: Gandhinagar. Statue of Unity.",
+  "haryana":"Capital: Chandigarh.",
+  "himachal pradesh":"Capital: Shimla.",
+  "jharkhand":"Capital: Ranchi.",
+  "karnataka":"Capital: Bengaluru.",
+  "kerala":"Capital: Thiruvananthapuram.",
+  "madhya pradesh":"Capital: Bhopal.",
+  "maharashtra":"Capital: Mumbai.",
+  "manipur":"Capital: Imphal.",
+  "meghalaya":"Capital: Shillong.",
+  "mizoram":"Capital: Aizawl.",
+  "nagaland":"Capital: Kohima.",
+  "odisha":"Capital: Bhubaneswar.",
+  "punjab":"Capital: Chandigarh.",
+  "rajasthan":"Capital: Jaipur.",
+  "sikkim":"Capital: Gangtok.",
+  "tamil nadu":"Capital: Chennai.",
+  "telangana":"Capital: Hyderabad.",
+  "tripura":"Capital: Agartala.",
+  "uttar pradesh":"Capital: Lucknow.",
+  "uttarakhand":"Capital: Dehradun.",
+  "west bengal":"Capital: Kolkata.",
+
+  // ------- Leaders -------
+  "first prime minister":"Jawaharlal Nehru.",
+  "current prime minister":"Narendra Modi.",
+  "first president":"Dr. Rajendra Prasad.",
+  "current president":"Droupadi Murmu.",
+
+  // ------- Monuments -------
+  "taj mahal":"Located in Agra.",
+  "red fort":"Located in Delhi.",
+  "gateway of india":"Located in Mumbai.",
+
+  // ------- Device Commands -------
+  "lock my phone":"Sorry sir, browsers cannot lock a phone directly.",
+  "lock my pc":"To lock PC press WINDOWS + L, sir.",
+  "turn off my phone":"Phone shutdown not possible through browser.",
+  "turn off my pc":"To shutdown: ALT + F4 → Shut Down.",
+  "restart my pc":"Restart using ALT + F4 → Restart.",
+  "sleep my pc":"Use ALT + F4 → Sleep.",
+
+  // ------- App Opening Commands -------
+  "open youtube":"Opening YouTube sir.",
+  "open chrome":"Opening Chrome.",
+  "open whatsapp":"Opening WhatsApp Web.",
+  "open calculator":"Opening calculator.",
+  "open notepad":"Opening notepad online.",
+  "open vs code":"Opening VS Code Web.",
+  "open discord":"Opening Discord.",
+  "open spotify":"Opening Spotify.",
+  "open facebook":"Opening Facebook.",
+  "open instagram":"Opening Instagram.",
+  "check internet speed":"Opening speedtest.net",
+
+  // ------- System Utility -------
+  "increase brightness":"Sir, brightness cannot be changed from browser.",
+  "decrease brightness":"Brightness control unavailable here.",
+  "increase volume":"Use device volume buttons, sir.",
+  "mute volume":"Mute your system audio.",
+  "turn on wifi":"Enable WiFi from system settings.",
+  "turn off wifi":"Disable WiFi from control panel.",
+  "battery percentage":"Check battery from system tray."
+};
+
+// --- Fuzzy Matching ---
+function similarity(a,b){
+    a=a.toLowerCase(); b=b.toLowerCase();
+    if(a===b) return 1;
+    const wa=a.split(' '), wb=b.split(' ');
+    let match=0; wa.forEach(w=>{if(wb.includes(w)) match++;});
+    return match/Math.max(wa.length, wb.length);
+}
+
+// --- Find Correct Answer ---
+function findAnswer(question){
+    let bestScore=0; 
+    let bestAnswer="Sorry sir, I am still learning.";
+
+    for(const key in INDIA_KNOWLEDGE){
+        const score=similarity(question,key);
+        if(score>bestScore){
+            bestScore=score;
+            bestAnswer=INDIA_KNOWLEDGE[key];
+        }
+    }
+
+    // --- ACTION COMMANDS (open websites) ---
+    if(question.includes("open youtube")) window.open("https://youtube.com");
+    if(question.includes("open whatsapp")) window.open("https://web.whatsapp.com");
+    if(question.includes("open notepad")) window.open("https://editpad.org");
+    if(question.includes("open vs code")) window.open("https://vscode.dev");
+    if(question.includes("open discord")) window.open("https://discord.com/app");
+    if(question.includes("open spotify")) window.open("https://open.spotify.com");
+    if(question.includes("open facebook")) window.open("https://facebook.com");
+    if(question.includes("open instagram")) window.open("https://instagram.com");
+    if(question.includes("check internet speed")) window.open("https://speedtest.net");
+
+    return bestAnswer;
+}
+
+// --- Activation System ---
+let activated = false;
+window.onload = () => {
+    const line = "Systems online. Type 'jarvis' to activate me, sir.";
+    document.getElementById("startupText").innerText = line;
+    speak(line);
+};
+
+// --- Input Processor ---
+function processInput(){
+    const inputField = document.getElementById("userInput");
+    const input = inputField.value.trim().toLowerCase();
+    if(!input) return;
+
+    if(!activated){
+        if(input === "jarvis"){
+            activated = true;
+            speak("Online and ready, sir. How may I assist you today?");
+        } else {
+            speak("Please type 'jarvis' to activate me, sir.");
+        }
+    } else {
+        speak(findAnswer(input));
+    }
+
+    inputField.value = "";
+}
+</script>
+</body>
+</html>
